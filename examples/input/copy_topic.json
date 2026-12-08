@@ -1,0 +1,206 @@
+{
+  "topic": "拷贝构造与深浅拷贝",
+  "issue": 318,
+  "series_no": 22,
+  "column": "我为同学解难题",
+  "subject": "C++",
+  "source": "我为同学解难题 | 第 318 期 · C++ 第 22 期",
+  "difficulty": "中等",
+  "audience": "C/C++ 初学者（期末复习）",
+  "author": "",
+  "reviewer": "",
+  "tags": [
+    "拷贝构造",
+    "深拷贝",
+    "浅拷贝",
+    "三法则",
+    "期末考点"
+  ],
+  "overview": "类可以像变量一样被复制：Point b = a; 这一句其实悄悄调用了一个函数——拷贝构造函数。编译器会自动帮你生成一个，但这个自动版本只会把每个成员原样复制一遍。\n\n当类里没有指针、没有动态内存时，自动版本一切正常；可一旦成员里有指针，自动版本就变成“浅拷贝”：两个对象持有同一个地址，改一个另一个也变，析构时同一块内存还会被释放两次。\n\n本篇从“什么时候发生拷贝”讲起，先看默认拷贝构造做了什么，再看浅拷贝为什么会出事，然后给出深拷贝的标准写法与“三法则”，最后整理期末最爱考的易错点，并用四个可直接编译运行的程序把每一步都跑给你看。",
+  "key_points": [
+    "拷贝构造用于“用已有对象初始化新对象”，形参必须是 const 引用",
+    "默认拷贝构造是逐成员复制，成员是指针时只复制地址（浅拷贝）",
+    "浅拷贝的后果：一改俱改，析构时 double free",
+    "深拷贝：为新对象单独申请一块内存，再复制内容",
+    "三法则：要自定义析构、拷贝构造、赋值运算符就三个一起写",
+    "赋值运算符四步：判自赋值、释放旧资源、深复制、返回 *this"
+  ],
+  "sections": [
+    {
+      "heading": "什么时候发生拷贝",
+      "body": "C++ 里“复制一个对象”有两种完全不同的场合，期末选择题最爱在这里挖坑：\n\n第一，用已有对象初始化一个新对象，例如 Point b = a; 或 Point b(a);。这时 b 还不存在，需要用一个已有对象把它造出来，调用的是拷贝构造函数。\n\n第二，把一个对象赋给另一个已经存在的对象，例如 b = a;。这时 b 早就造好了，只是把它的值换成 a 的值，调用的是赋值运算符 operator=。\n\n两者都写成等号，看起来一样，调用的函数却不同。记住一条判断标准：左边这个对象是不是刚刚出生的？是，就是拷贝构造；不是，就是赋值。",
+      "code": "#include <iostream>\nusing namespace std;\n\nclass Point {\npublic:\n    int x, y;\n    Point(int x, int y) : x(x), y(y) {}\n};\n\nint main() {\n    Point a(1, 2);\n    Point b = a;      // 拷贝构造：b 是新对象\n    Point c(3, 4);\n    c = a;            // 赋值：c 早就存在\n    cout << b.x << ' ' << c.x << '\\n';\n    return 0;\n}\n",
+      "code_lang": "cpp",
+      "output": "1 1",
+      "tip": "Point b = a; 用的是等号，但它是初始化，不是赋值。",
+      "image": ""
+    },
+    {
+      "heading": "默认拷贝构造函数做了什么",
+      "body": "如果你没有自己写拷贝构造函数，编译器会自动生成一个，它的签名是 类名(const 类名& other)。\n\n它的行为只有一句话：把 other 的每个成员，逐个复制给新对象的对应成员。这个过程叫逐成员复制（member-wise copy）。\n\n对 int、double、char 这类普通成员，逐成员复制就是把值抄一遍，两个对象互不影响，完全够用。所以下面这个 Student 用默认拷贝构造没有任何问题。",
+      "code": "#include <iostream>\n#include <string>\nusing namespace std;\n\nstruct Student {\n    string name;\n    int score;\n};\n\nint main() {\n    Student a{\"张三\", 90};\n    Student b = a;        // 默认拷贝构造：逐成员复制\n    b.score = 100;        // 只改 b\n    cout << a.score << ' ' << b.score << '\\n';\n    return 0;\n}\n",
+      "code_lang": "cpp",
+      "output": "90 100",
+      "tip": "string 自带正确的拷贝语义，所以这里不需要手写拷贝构造。",
+      "image": ""
+    },
+    {
+      "heading": "浅拷贝的陷阱：两个对象指向同一块内存",
+      "body": "问题出在成员是指针的时候。逐成员复制对指针只做一件事：把地址抄过去。\n\n结果就是两个对象的指针成员保存着同一个地址，它们在堆上盯住的是同一块内存。这在术语里叫浅拷贝。\n\n浅拷贝带来两个后果：\n\n一是“一改俱改”：通过 b 修改那块内存，a 看到的也变了，因为根本就是同一块。\n\n二是“重复释放”：两个对象析构时都会对自己手里的指针执行 delete，同一块内存被释放两次，程序直接崩溃。这是期末程序改错题的高频素材。\n\n注意：浅拷贝本身不是 bug，编译器默认版本并不知道你的指针该不该独占那块内存。它只是按最朴素的规则复制，责任在于你有没有自己接管拷贝语义。",
+      "code": "struct Buffer {\n    int* data;\n    Buffer(int v) : data(new int(v)) {}\n    ~Buffer() { delete data; }\n};\n\nBuffer a(10);\nBuffer b = a;              // 默认拷贝：只抄指针的值\n// a.data 与 b.data 指向同一块堆内存\n*b.data = 99;\ncout << *a.data << '\\n';   // 输出 99，a 被殃及\n// 程序结束：a 和 b 都 delete 同一块内存 -> double free\n",
+      "code_lang": "cpp",
+      "output": "99",
+      "tip": "看到类里有裸指针加 delete，就要立刻想到：拷贝构造被接管了吗？",
+      "image": "02-shallow-vs-deep.png"
+    },
+    {
+      "heading": "深拷贝：给新对象一块自己的内存",
+      "body": "解决办法是自己写一个拷贝构造函数，让它不只是抄地址，而是为新对象重新申请一块内存，把原对象的内容复制进去。这就是深拷贝。\n\n写法上有两个硬要求：\n\n一是形参必须是引用，习惯写成 const 类名&。如果写成按值传参，传参这一步本身又要调用拷贝构造函数，函数还没进去就无限递归，编译器会直接报错。\n\n二是新内存申请完必须把内容复制过来，不能只留一块空内存。指针成员 new 出来的是一块新空间，内容要自己搬。",
+      "code": "class Buffer {\npublic:\n    int* data;\n    Buffer(int v) : data(new int(v)) {}\n\n    // 深拷贝：自己申请新内存，再复制内容\n    Buffer(const Buffer& other)\n        : data(new int(*other.data)) {}\n\n    ~Buffer() { delete data; }\n};\n",
+      "code_lang": "cpp",
+      "output": "",
+      "tip": "深拷贝的本质是“新地址 + 复制内容”，只做其中一半都不算。",
+      "image": ""
+    },
+    {
+      "heading": "三法则：析构、拷贝构造、赋值要配套",
+      "body": "只写拷贝构造还不够。一旦你手写了析构函数 delete 了指针，编译器默认生成的拷贝构造和赋值运算符就都是浅拷贝，两个口子都会漏。\n\n于是有一条业界公认的规矩，叫三法则：只要你需要自己写析构函数、拷贝构造函数、拷贝赋值运算符中的任意一个，另外两个也要一起写。因为它们都在管同一件事——这块堆内存到底归谁。\n\n其中赋值运算符最容易写错，标准写法有四步：\n\n一，先判断是不是自己赋给自己（this == &other），是就直接返回，否则下一步 delete 掉自己的资源后，源数据也没了。\n\n二，释放自己原来的旧资源。\n\n三，按源对象重新申请内存并复制内容。\n\n四，返回 *this，这样才能支持链式赋值。\n\n另外要注意，赋值运算符不是构造函数，它不能初始化成员，只能改写已有成员，所以不能用初始化列表，只能在函数体里干活。",
+      "code": "class Buffer {\npublic:\n    int* data;\n    Buffer(int v) : data(new int(v)) {}\n    Buffer(const Buffer& o)\n        : data(new int(*o.data)) {}\n    ~Buffer() { delete data; }\n\n    Buffer& operator=(const Buffer& o) {\n        if (this == &o) return *this;   // 1 自赋值\n        delete data;                    // 2 释放旧资源\n        data = new int(*o.data);        // 3 深复制\n        return *this;                   // 4 返回自身\n    }\n};\n",
+      "code_lang": "cpp",
+      "output": "",
+      "tip": "四步顺序不能乱：先判自赋值，再释放旧资源，否则自赋值时源数据已被销毁。",
+      "image": ""
+    },
+    {
+      "heading": "拷贝在哪些地方悄悄发生",
+      "body": "除了显式写出 Point b = a;，拷贝还会在你不太注意的地方自动发生，这也是考试里数“调用了几次拷贝构造函数”的来源。\n\n传值时：函数形参写成对象类型，实参传进来就要先拷贝一份，函数里改的是副本。\n\n返回时：函数返回一个对象，按标准会构造一个临时对象（编译器优化后常常被省掉）。\n\n避免的方法很统一：参数用 const 引用，const 类名&，既不拷贝，又保证不修改原对象。这也是为什么拷贝构造、operator= 的形参一律用 const 引用。",
+      "code": "struct Point { int x, y; };\n\nvoid byValue(Point p) { }          // 传值：发生 1 次拷贝\nvoid byRef(const Point& p) { }     // 传引用：不发生拷贝\n\nPoint make() { Point p{1, 2}; return p; }\n// 返回对象：标准允许构造临时对象，编译器通常会优化掉\n",
+      "code_lang": "cpp",
+      "output": "",
+      "tip": "想少拷贝就用 const 引用；但基础类型（int、double）传值反而更快。",
+      "image": ""
+    },
+    {
+      "heading": "期末高频易错点清单",
+      "body": "第一节：拷贝构造的形参写成按值传递，例如 A(A other)，会造成无限递归，编译器直接报错。必须写 A(const A& other)。\n\n第二节：把拷贝构造和赋值搞混。Point b = a; 是拷贝构造，Point b; b = a; 才是赋值。前者能写初始化列表，后者不能。\n\n第三节：以为编译器默认版本总是安全的。只要类里有指针成员并且析构里 delete 了，默认版本就是浅拷贝，必须自己接管。\n\n第四节：operator= 忘了判自赋值。x = x; 这种写法虽然少见，但在数组和容器里会真的发生，忘了判断就会把自己的资源先删掉再读。\n\n第五节：只写了拷贝构造，忘了 operator=，或者反过来。记住三法则，三个一起写。\n\n第六节：以为深拷贝就是“把指针赋成 nullptr 再 new”。深拷贝的关键是把原对象的内容复制过去，只 new 不复制，新对象里是垃圾值。",
+      "code": "class A {\npublic:\n    // 错误：参数按值传递，传参时又要调用拷贝构造 -> 无限递归\n    // A(A other) { }\n\n    // 正确：const 引用\n    A(const A& other) { }\n};\n",
+      "code_lang": "cpp",
+      "output": "",
+      "tip": "考试写类时，先在草稿上问自己三句：有堆内存吗？有析构吗？拷贝接管了吗？",
+      "image": ""
+    }
+  ],
+  "architecture": {
+    "file": "arch-copy-memory.png",
+    "title": "浅拷贝与深拷贝：内存到底归谁",
+    "view": "diagram",
+    "caption": "内存归属对照",
+    "rows": [
+      {
+        "label": "① 栈上的对象",
+        "items": [
+          {
+            "id": "obj-a",
+            "label": "对象 a",
+            "note": [
+              "成员 data 是一个指针"
+            ]
+          },
+          {
+            "id": "obj-b",
+            "label": "对象 b",
+            "note": [
+              "成员 data 是一个指针"
+            ]
+          }
+        ]
+      },
+      {
+        "label": "② 堆上的内存块",
+        "items": [
+          {
+            "id": "heap-one",
+            "label": "堆内存块（唯一一块）",
+            "note": [
+              "浅拷贝：a、b 都指向这里"
+            ]
+          },
+          {
+            "id": "heap-two",
+            "label": "第二块堆内存",
+            "note": [
+              "深拷贝：b 自己 new 出来的"
+            ]
+          }
+        ]
+      },
+      {
+        "label": "③ 析构时会发生什么",
+        "items": [
+          {
+            "id": "shallow-end",
+            "label": "浅拷贝：delete 两次",
+            "note": [
+              "同一块内存被释放两遍"
+            ]
+          },
+          {
+            "id": "deep-end",
+            "label": "深拷贝：各 delete 各的",
+            "note": [
+              "互不影响，安全"
+            ]
+          }
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "from": "obj-a",
+        "to": "heap-one",
+        "label": "a.data",
+        "role": "data"
+      },
+      {
+        "from": "obj-b",
+        "to": "heap-two",
+        "label": "b.data",
+        "role": "data"
+      },
+      {
+        "from": "heap-one",
+        "to": "shallow-end",
+        "label": "两次 delete",
+        "role": "control"
+      },
+      {
+        "from": "heap-two",
+        "to": "deep-end",
+        "label": "各一次",
+        "role": "control"
+      }
+    ]
+  },
+  "demos": [
+    {
+      "name": "deep-copy",
+      "label": "深拷贝：各有一块自己的内存",
+      "desc": "同一个 Buffer，改为自己实现拷贝构造函数：为新对象单独 new 一块内存再复制内容。对比上例，观察修改 b 之后 a 是否保持不变。",
+      "code": "#include <iostream>\nusing namespace std;\n\nclass Buffer {\npublic:\n    int* data;\n    Buffer(int v) { data = new int(v); }\n    // 深拷贝：申请新内存 + 复制内容\n    Buffer(const Buffer& o) { data = new int(*o.data); }\n    ~Buffer() { delete data; }\n    int get() const { return *data; }\n    void set(int v) { *data = v; }\n};\n\nint main() {\n    Buffer a(10);\n    Buffer b = a;   // 调用自定义的深拷贝构造\n\n    cout << \"a.data 与 b.data 相同: \"\n         << (a.data == b.data ? \"是\" : \"否\") << '\\n';\n\n    b.set(99);\n    cout << \"修改 b 之后 a.get() = \" << a.get() << '\\n';\n    cout << \"修改 b 之后 b.get() = \" << b.get() << '\\n';\n    return 0;\n}\n",
+      "run_input": "",
+      "expect": "a.data 与 b.data 相同: 否\n修改 b 之后 a.get() = 10\n修改 b 之后 b.get() = 99\n",
+      "show_source": true
+    }
+  ],
+  "exercises": [
+    {
+      "q": "判断下面两句分别调用什么函数：Point b = a; 与 Point b; b = a;",
+      "answer": "前者是用已有对象初始化新对象，调用拷贝构造函数；后者 b 已经存在，调用赋值运算符 operator=。判断标准只有一条：等号左边的对象是不是刚出生的。"
+    },
+    {
+      "q": "下面这段赋值运算符错在哪：MyString& operator=(const MyString& o) { delete[] s; s = new char[strlen(o.s)+1]; strcpy(s, o.s); return *this; }",
+      "answer": "缺少自赋值判断。执行 z = z 时，第一步 delete[] s 就把源对象 o.s 也释放了，后面的 strlen(o.s) 读的是已释放内存，属于未定义行为。正确顺序：先 if (this == &o) return *this; 再释放旧资源、深复制、返回 *this。"
+    }
+  ],
+  "extra_images": []
+}

@@ -1,0 +1,77 @@
+{
+  "_命名说明": "topic 是主题；issue 是专栏总期号；series_no 是 C++ 系列第几期。三者决定文档标题与文件名，见下方 title。",
+  "topic": "拷贝构造与深浅拷贝",
+  "issue": 318,
+  "series_no": 22,
+  "column": "我为同学解难题",
+  "title": "【我为同学解难题|第 318 期】C++程序设计 拷贝构造与深浅拷贝",
+  "subject": "C++",
+  "source": "我为同学解难题 | 第 318 期 · C++ 第 22 期",
+  "difficulty": "入门/中等/困难",
+  "audience": "C/C++ 初学者",
+  "author": "作者姓名",
+  "reviewer": "审核姓名",
+  "tags": ["关键词1", "关键词2"],
+  "overview": "一段话说明这个知识点是什么、为什么重要、本篇会讲什么。\n\n可以分多段。注意：正文不再有“学习目标”“知识结构”两节，导读之后直接进小节。",
+  "key_points": [
+    "核心结论 1",
+    "核心结论 2",
+    "核心结论 3"
+  ],
+  "sections": [
+    {
+      "heading": "什么时候发生拷贝",
+      "body": "小节的讲解正文。\n\n用空行分段。",
+      "code": "// 这段代码会由 codeimg 渲染成语法高亮图，不再贴等宽文本\nint a = 10;\nint b = a;\n",
+      "code_lang": "cpp",
+      "output": "可选：该片段的预期输出（仍是文本块）",
+      "tip": "可选的小提示"
+    },
+    {
+      "heading": "第二个小节",
+      "body": "继续讲解。",
+      "code": ""
+    }
+  ],
+  "architecture": {
+    "_说明": "可选。需要画“谁指向谁”这类结构关系时才写；不写则文档里没有架构图区块。",
+    "file": "arch-topic.png",
+    "title": "架构图标题",
+    "view": "diagram",
+    "caption": "图注（Word 里作为一级标题）",
+    "rows": [
+      {
+        "label": "① 第一层（如：栈上的对象）",
+        "items": [
+          { "id": "obj-a", "label": "对象 a", "note": ["成员是一个指针"] }
+        ]
+      },
+      {
+        "label": "② 第二层（如：堆上的内存）",
+        "items": [
+          { "id": "heap-one", "label": "堆内存块", "note": ["两个对象共用"] }
+        ]
+      }
+    ],
+    "edges": [
+      { "from": "obj-a", "to": "heap-one", "label": "a.data", "role": "data" }
+    ]
+  },
+  "demos": [
+    {
+      "_说明": "必须恰好 1 个：完整可编译程序（含 #include 与 main）。",
+      "name": "demo-one",
+      "label": "示例一：演示什么",
+      "desc": "这个示例演示了……",
+      "code": "#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << \"hello\" << '\\n';\n    return 0;\n}\n",
+      "run_input": "",
+      "expect": "hello\n",
+      "show_source": true
+    }
+  ],
+  "exercises": [
+    { "_说明": "必须恰好 2 道。", "q": "练习题描述", "answer": "参考答案" },
+    { "q": "第二道题", "answer": "参考答案" }
+  ],
+  "extra_images": []
+}

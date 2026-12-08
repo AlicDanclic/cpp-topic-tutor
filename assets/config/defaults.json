@@ -1,0 +1,27 @@
+{
+  "compile": {
+    "std": "c++17",
+    "cxxflags": "-O2 -Wall",
+    "ldflags": ""
+  },
+  "run": {
+    "timeout_seconds": 5
+  },
+  "image": {
+    "primary": "#2F5597",
+    "node_fill": "#DEEAF6",
+    "console_bg": "#1E1E1E",
+    "console_fg": "#D4D4D4",
+    "points_accent": "#C00000",
+    "structure_width": 900,
+    "console_width": 1000
+  },
+  "docx": {
+    "body_font": "宋体",
+    "code_font": "Consolas",
+    "body_size_pt": 12,
+    "code_size_pt": 10,
+    "pic_width_cm": 14,
+    "code_max_columns": 76
+  }
+}
